@@ -1,9 +1,9 @@
 {
   "books": [
     {
-      "id": "1",
-      "title": "어린 왕자",
-      "author": "생텍쥐페리"
+      "title": "어린왕자",
+      "author": "생택쥐페리",
+      "id": "1"
     },
     {
       "id": "2",
@@ -12,8 +12,13 @@
     },
     {
       "id": "3",
-      "title": "총균",
+      "title": "총균쇠",
       "author": "재레드 다이아몬드"
+    },
+    {
+      "title": "나의 작은 라임오렌지",
+      "author": "미상",
+      "id": "xO_50hDUig8"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"
