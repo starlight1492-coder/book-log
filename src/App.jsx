@@ -1,20 +1,22 @@
-import {useState, useEffect} from "react"
-
-
-function BookItem({book, onDelete, onSelect}){
+import {useState, useEffect, createContext, useContext, useReducer} from "react"
+import {Routes, Route, useParams, useNavigate, NavLink} from 'react-router'
+import {useBooks} from './hooks/useBooks'
+const BookContext = createContext(null)
+function BookItem({book}){
+  const {handleDelete, handleSelect} = useContext(BookContext)
   return(
     <li>
-      <button onClick={()=> onSelect(book.id)}>{book.title}</button> - {book.author}
-      <button onClick={() => onDelete(book.id)}>삭제</button>
+      <button onClick={()=> handleSelect(book.id)}>{book.title}</button> - {book.author}
+      <button onClick={() => handleDelete(book.id)}>삭제</button>
     </li>
   )
 
 }
-function BookList({books, onDelete,onSelect}){
+function BookList({books}){
   return(
       <ul>
         {books.map((book) => (
-          <BookItem key={book.id} book={book} onDelete={onDelete} onSelect={onSelect} />
+          <BookItem key={book.id} book={book}  />
         ))}
       </ul>
   )
@@ -36,7 +38,8 @@ function BookForm({onAdd}){
     </div>)
 }
 
-function BookEdit({ id, onBack,onSave }) {
+function BookEdit({ onBack,onSave }) {
+  const {id} = useParams()
   const [content,setContent] = useState({
     title : '',
     author : '미상'})
@@ -82,98 +85,42 @@ function BookEdit({ id, onBack,onSave }) {
 }
 
 function App() {
-
-  const [books, setBooks] = useState([])
-  const [loading, setLoading] = useState(true);   // 처음엔 불러오는 중
-  const [error, setError] = useState(null);       // 처음엔 에러 없음
-  const [page, setPage] = useState('list')
-  const [selectedId, setSelectedId] = useState(null)
+  const navigate = useNavigate()
+  const {books, loading, error, handleAdd, handleDelete, handleSave}= useBooks()
 
   const handleSelect = (id) => {
-    setSelectedId(id)
-    setPage('edit')
+    navigate(`/books/${id}/edit`)
   }
-  useEffect(()=>{
-    const load = async() =>{
-      try{
-        const res =await fetch("http://localhost:3001/books")
-        if (!res.ok) throw new Error('서버 응답 오류')
-        const data = await res.json()
-        console.log(res)
-        setBooks(data)}
-      catch(e){
-        setError('책 목록을 불러오지 못했어요.')
-      } 
-      finally{
-        setLoading(false)
-      } 
-    }
-    load()
-  },[])
-  const handleAdd = async (title) => {
-    try{
-    const res = await fetch("http://localhost:3001/books", {
-      method: "POST",                                    // "새로 만들어 줘"
-      headers: { "Content-Type": "application/json" },   // "보내는 건 JSON이야"
-      body: JSON.stringify({ title, author: "미상" }),    // 보낼 내용 (객체 → 문자열)
-    });
-    if (!res.ok) throw new Error('서버 응답 오류')
-    const newBook = await res.json();   // 서버가 id를 붙여서 돌려준 책
-    setBooks([...books, newBook]);}
-    catch(e){
-      alert('추가하지 못했어요.')
-    }
-    finally{}
-  };
-  const handleSave = async (content) => {
-    try{
-    const res = await fetch(`http://localhost:3001/books/${selectedId}`, {
-      method: "PUT",                                    // "수정 "
-      headers: { "Content-Type": "application/json" },   // "보내는 건 JSON이야"
-      body: JSON.stringify(content),    // 보낼 내용 (객체 → 문자열)
-    });
-    if (!res.ok) throw new Error('서버 응답 오류')
-      const updated = await res.json();   // 서버에서 특정id의 책
-      setBooks(books.map((book)=>(book.id === updated.id ? updated : book)))
-      setPage('list')
-    }
-    catch(e){
-      alert('수정하지 못했어요.')
-    }
-    finally{}
-  };
-  const handleDelete = async (id) => {
-    try{
-    // 여기를 채워 보세요: id가 같은 책만 빼고 setBooks
-      const res = await fetch(`http://localhost:3001/books/${id}`, {
-        method: "DELETE"                                   // "지워 줘"
-      })
-      if (!res.ok) throw new Error('서버 응답 오류')
-      setBooks(books.filter((a)=>a.id !== id))
-  }
-    catch(e){
-      alert('삭제 실패.')
-    }
-    finally{}};
+  const onAdd = async (title) => {
+    const ok = await handleAdd(title);   // 성공 여부 받기
+    if (ok) navigate('/');               // 성공했을 때만 이동
+    };
+  const onSave = async (book) => {
+    const ok = await handleSave(book);   // 성공 여부 받기
+    if (ok) navigate('/');               // 성공했을 때만 이동
+    };
   if (loading) return <p>불러오는 중...</p>;
   if (error) return <p>{error}</p>;
   
   return (
+    <BookContext value={{ handleDelete, handleSelect }}>  
     <div>
       <h1>독서 기록장</h1>
-      {page === 'list' && (
+    <nav>
+    <NavLink to="/">목록</NavLink> | <NavLink to="/books/new">새 책 추가</NavLink>
+    </nav>
+    <Routes>
+      <Route path="/" element={
         <>
-        <BookForm onAdd={handleAdd}/>
-        
         <p>총 {books.length}권</p>
-        <BookList books={books} onDelete={handleDelete} onSelect={handleSelect}/>
-       </>)}
-      {page === 'edit' && (
-      <>
-      <BookEdit id={selectedId} onBack={()=> setPage('list')} onSave={handleSave}/>
-      </>)}
-      
+        <BookList books={books} />
+       </>} />
+        <Route path="/books/:id/edit" element={<BookEdit onSave={onSave} onBack={()=>navigate('/')}/>} />
+        <Route path="/books/new" element={<BookForm onAdd={onAdd}/>}/>
+        <Route path="*" element={<p>없는 페이지예요</p>} />
+    </Routes>  
     </div>
+    </BookContext>
   );
 }
 
